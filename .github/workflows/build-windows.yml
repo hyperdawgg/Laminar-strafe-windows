@@ -1,0 +1,53 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Install Electron & Packager
+        run: npm install --save-dev electron electron-builder
+
+      - name: Configure package.json for Electron
+        run: |
+          node -e "
+            const fs = require('fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            pkg.main = 'electron.cjs';
+            pkg.build = {
+              appId: 'com.hyperdawgg.laminarstrafe',
+              productName: 'Laminar Strafe',
+              files: ['dist/**/*', 'electron.cjs', 'package.json'],
+              win: { target: 'portable' }
+            };
+            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2));
+          "
+
+      - name: Package Windows EXE
+        run: npx electron-builder --win portable
+
+      - name: Upload Windows EXE Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Laminar-Strafe-Windows
+          path: dist-electron/*.exe
+          
